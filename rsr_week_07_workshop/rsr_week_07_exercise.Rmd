@@ -1,0 +1,450 @@
+---
+title: "EXERCISE: Building a simple linear regression table"
+subtitle: "Depression among adolescents in Jimma, Ethiopia"
+author: "YOUR NAME HERE"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_depth: 2
+    toc_float: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE)
+```
+
+# Introduction
+
+In this exercise we will build the **simple linear regression** column of a published table, using the study's own data. We will fit the first few rows together, then you will add two more predictors on your own.
+
+Along the way we will compare our numbers to the paper and find two places in the published table that do not match the data the authors released (a reminder that even published work can be mistake-ridden).
+
+## The study
+
+The study is called "Depression and its determinants among adolescents in Jimma town, Southwest Ethiopia", and was published in PLOS ONE in 2021. A copy of the paper is in `paper/depression_paper.pdf`.
+
+The authors released the survey data they used in the study, which we will use in this exercise. This is available in `data/depression_data.xls`.
+
+## The outcome: the PHQ-9 depression score
+
+The authors looked at different socio-demographic factors that might predict depression among adolescents in a town in Southwest Ethiopia.
+
+The authors measured depression with the **PHQ-9 (Patient Health Questionnaire-9)**, a widely used screening tool. It asks how often, over the last two weeks, a person has been bothered by nine problems. For example, one item asks about *"Little interest or pleasure in doing things"* and another about *"Feeling down, depressed, or hopeless."* Each item is rated from 0 ("Not at all") to 3 ("Nearly every day").
+
+![The nine PHQ-9 items and response scale.](paper/phq9_questionnaire.png)
+
+The nine item scores are summed into a total from 0 to 27, where higher means more depressive symptoms. In the data this total is the column we rename to `depression_score`. Even though PHQ-9 is based on categorical item responses, composite scale scores like this are often treated as approximately continuous for modeling, and we follow that convention here to reproduce the paper's linear regression analysis.
+
+## The table we will build
+
+Table 2 of the paper reports, for each explanatory variable, a **simple linear regression** column (one predictor at a time) and a **multiple linear regression** column (all predictors together). We will build only the **simple linear regression** column.
+
+![Table 2 from Girma et al. (2021). We reproduce the simple linear regression column.](paper/table2_with_values.png)
+
+# PART 1: Build and check the first rows
+
+## Load packages
+
+Use p_load() to load the following packages: readxl, tidyverse, here, janitor, broom, gt.
+
+```{r load-packages}
+if (!require(pacman)) install.packages("pacman")
+pacman::p_load(________)
+```
+
+We also load the GRAPH Courses fork of the inspectdf package, which is currently unavailable on CRAN.
+
+```{r load-inspectdf}
+pacman::p_load_gh("the-graph-courses/inspectdf")
+```
+
+## Step 1: Import, clean names, and label every predictor
+
+Import the data and `glimpse()` it to see what we are working with.
+
+```{r data-import}
+survey_raw <- read_excel(here("data/depression_data.xls"))
+```
+
+```{r glimpse-raw}
+________(survey_raw)
+```
+
+The raw column names are a little messy. Let's clean them, then subset to just the columns we will be using in the exercise. 
+
+```{r clean-rename}
+survey <- survey_raw %>%
+  clean_names() %>%
+  rename(
+    depression_score = scoredep,
+    chronological_age = agechron,
+    oslo_social_support = osl3,
+    sex = sexrespo,
+    school_ownership = schoolty,
+    residence = residece,
+    grade_level = gradelev
+  ) %>%
+  select(
+    depression_score,
+    chronological_age, oslo_social_support,
+    sex, school_ownership, residence, grade_level
+  )
+
+glimpse(survey)
+```
+
+**Q1a.** Based on the study title "Depression and its determinants among adolescents in Jimma town, Southwest Ethiopia" and the list of variables above, which is the outcome variable in our dataset?
+
+Your answer: _______
+
+Let's take a look at the cleaned data with some exploratory data analysis functions: inspectdf::inspect_cat() and inspectdf::inspect_num().
+
+```{r eda-raw}
+inspect_cat(survey) %>% show_plot() # no categorical variables at the moment
+inspect_num(survey) %>% show_plot()
+```
+
+Four of these predictors are categorical but stored as numeric codes, so we need to label them now. We order the levels according to what was done in the paper:
+
+- `sex` (0 = Female, 1 = Male)
+- `school_ownership` (0 = Private, 1 = Public)
+- `residence` (0 = Urban, 1 = Rural)
+- `grade_level` (1 = Grade 9, 2 = Grade 10, 3 = Grade 11, 4 = Grade 12)
+
+We show the `sex` factor as an example. Fill in the blanks for the other three categorical variable labels.
+
+```{r label}
+survey <- survey %>%
+  mutate(
+    sex = factor(
+      sex,
+      levels = c(0, 1),
+      labels = c("Female", "Male")
+    ),
+    school_ownership = factor(
+      school_ownership,
+      levels = c(0, 1),
+      labels = ______
+    ),
+    residence = factor(
+      residence,
+      levels = c(0, 1),
+      labels = ______
+    ),
+    grade_level = factor(
+      grade_level,
+      levels = c(1, 2, 3, 4),
+      labels = ______
+    )
+  )
+```
+
+Now we can check again:
+
+```{r eda-labeled}
+inspect_cat(survey) %>% show_plot()
+inspect_num(survey) %>% show_plot()
+```
+
+**Q1b.** Which predictors are **numeric/scale** variables? Which are **binary** (two groups)? Which are **polytomous** (three or more groups)? List each predictor under one heading.
+
+Answer:
+
+- Numeric/scale: _______
+- Binary: _______
+- Polytomous: _______
+
+## Step 2: Run one simple linear regression per predictor
+
+We start with three predictors, one of each type: `chronological_age` (numeric), `sex` (binary), and `grade_level` (polytomous). A simple regression uses **one predictor at a time**. The outcome is always `depression_score`.
+
+The age model is filled in as an example. Fill in the predictors for the other two models.
+
+```{r models}
+age_model   <- lm(depression_score ~ chronological_age, data = survey)
+sex_model   <- lm(___________ ~ ______, data = __________)
+grade_model <- lm(___________ ~ ______, data = __________)
+```
+
+Let's look at the sex model with `summary()`.
+
+```{r sex-summary}
+summary(sex_model)
+```
+
+**Q1c.** In `summary(sex_model)`, which sex is the reference group? Fill in the blanks in the sentence below to explain the relationship between sex and depression score.
+
+> The reference group is ______. The `sexMale` coefficient is about ______, which means that on average, males score about ______ points ______ (higher / lower) on the PHQ-9 than females.
+
+(Hint: the coefficient keeps its minus sign; the "points ... higher / lower" phrase uses the *size* of that number plus the matching direction word.)
+
+## Step 3: Extract the beta and 95% CI with `broom`
+
+`summary()` is good for reading one model. To build a table we want the numbers in a data frame. `broom::tidy()` does that, and `conf.int = TRUE` adds the 95% CI as columns.
+
+```{r tidy-example}
+tidy(sex_model, conf.int = TRUE)
+tidy(grade_model, conf.int = TRUE)
+```
+
+**Q1d.** What is the 95% CI for the `sexMale` coefficient? Fill in the blanks in the sentence below to interpret it.
+
+> The 95% CI for the `sexMale` coefficient (the male − female difference) runs from about ______ to ______. Because this interval ______ (includes / excludes) 0, the difference ______ (is / is not) statistically significant at the 0.05 level.
+
+**Q1e.** The slope estimate for Grade 12 is 1.64. Fill in the blanks in the sentence below to explain the relationship between grade level and depression score.
+
+> Compared with ______ (the reference group), students in Grade 12 score about ______ points ______ (higher / lower) on the PHQ-9, on average.
+
+### Helper for categorical predictors
+
+Now, to turn these regression results into a nice paper-style table, we will create some helper functions.
+
+Most of the formatting code below is fully written out for you. As in the previous table building exercise, we think it's most important to focus on getting the statistics right; formatting can be delegated to a template like this or to an LLM, **as long as you check the values that come out of the fancy code very carefully**.
+
+
+Below we write one helper function, `cat_rows()`, for categorical predictors.
+
+It will:
+- drop the intercept
+- strip the variable name off `"sexMale"` to leave `"Male"`
+- add back a **reference row** with β = 0
+
+```{r helper-cat}
+cat_rows <- function(model, var_name, var_label, ref_label) {
+  # non-reference rows: drop the intercept, clean the level label
+  non_ref <- tidy(model, conf.int = TRUE) %>%
+    filter(term != "(Intercept)") %>%
+    mutate(level = str_remove(term, var_name)) %>%
+    transmute(variable = var_label, level, beta = estimate, low = conf.low, high = conf.high)
+
+  # the reference row: beta is 0 by definition, CI is blank
+  ref <- tibble(variable = var_label, level = ref_label, beta = 0, low = NA_real_, high = NA_real_)
+
+  bind_rows(ref, non_ref)
+}
+```
+
+Run it once on the sex model and compare the result to the raw `tidy()` output above.
+
+```{r helper-cat-demo}
+cat_rows(sex_model, var_name = "sex", var_label = "Sex", ref_label = "Female")
+```
+
+**Q1f.** Compared with `tidy(sex_model, conf.int = TRUE)`, name one change that `cat_rows()` made.
+
+Answer: _______
+
+### Helper for numeric/scale predictors
+
+Next, we write one helper function, `cont_rows()`, for numeric/scale predictors.
+
+A numeric/scale predictor has no reference group and just one row, so `cont_rows()` is simpler: it keeps the single slope row and labels it.
+
+```{r helper-cont}
+cont_rows <- function(model, var_name, var_label, level_label) {
+  tidy(model, conf.int = TRUE) %>%
+    filter(term == var_name) %>%
+    transmute(variable = var_label, level = level_label, beta = estimate, low = conf.low, high = conf.high)
+}
+```
+
+```{r helper-cont-demo}
+cont_rows(age_model, "chronological_age", "Chronological age", "Per 1-year increase")
+```
+
+### Build the first three rows
+
+Now we stack age, sex, and grade into one results frame. Fill in the two blanks for the sex row: the variable name R used inside `lm()`, and the name of the reference group.
+
+```{r combine}
+results <- bind_rows(
+  cont_rows(age_model, "chronological_age", "Chronological age", "Per 1-year increase"),
+  cat_rows(sex_model, "______", "Sex", ref_label = "______"),
+  cat_rows(grade_model, "grade_level", "Grade level", ref_label = "Grade 9")
+)
+
+results
+```
+
+## Step 4: Assemble the table with `gt`
+
+Now, we can assemble the table with `gt`.
+
+Below we write a function, `make_table()`, to assemble the table with `gt`.
+
+We wrap it in a function so we can reuse it after you add your own predictors in Part 2.
+
+```{r make-table-fn}
+make_table <- function(results_df) {
+  results_df %>%
+    mutate(
+      `Beta (95% CI)` = if_else(
+        is.na(low),
+        "Reference",
+        paste0(
+          format(round(beta, 2), nsmall = 2), " (",
+          format(round(low, 2), nsmall = 2), " to ",
+          format(round(high, 2), nsmall = 2), ")"
+        )
+      )
+    ) %>%
+    select(variable, level, `Beta (95% CI)`) %>%
+    gt(groupname_col = "variable", rowname_col = "level") %>%
+    tab_header(
+      title = "Depression (PHQ-9) score by participant characteristic",
+      subtitle = "Simple (bivariable) linear regression"
+    ) %>%
+    tab_style(style = cell_text(weight = "bold"), locations = cells_row_groups()) %>%
+    tab_options(table.width = pct(100))
+}
+
+```
+
+Now let's call that function on our results.
+
+```{r make-table-call}
+make_table(results)
+```
+
+## Check these three rows against the paper
+
+Compare your three rows to the paper's simple linear regression column (the Table 2 image near the top).
+
+```{r compare-1}
+results %>% filter(!is.na(low)) %>% mutate(across(c(beta, low, high), ~ round(.x, 2)))
+```
+
+**Q1g.** Which of these three predictors matches the paper's numbers?
+
+Your answer:
+
+You should find that **sex** matches the paper exactly, but **chronological age** and **grade level** do not. These are the two errors we mentioned at the start.
+
+For age, the data give β = 0.45 (0.18 to 0.71), but the paper prints 0.59 (0.20 to 0.99). For grade, with Grade 9 as the stated reference group, the data give Grade 10 = 1.34 and Grade 12 = 1.64, but the paper prints 0.63 and 0.95. (The paper's table also drops the Grade 11 row altogether, even though those 103 students are in the data and in our model.)
+
+If you find errors in published work, it is sometimes helpful to contact the authors and ask them to correct the table. For now, we ignore the errors and continue with the exercise.
+
+# PART 2: Add two predictors of your own
+
+You have now used `chronological_age`, `sex`, and `grade_level`. Three predictors remain:
+
+- `school_ownership`, binary (Private / Public)
+- `residence`, binary (Urban / Rural)
+- `oslo_social_support`, numeric/scale score (Oslo 3-item social support scale). This sums three questions (number of close confidants, concern shown by others, and ease of getting practical help) into a score from 3 to 14, where higher means more social support. You can see an of the scale [here](https://imgv2-1-f.scribdassets.com/img/document/999298757/original/817065c305/1?v=1). For this exercise, treat it like a continuous predictor and interpret the coefficient per 1-point increase.
+
+**Choose two** of these three and add them to the table. 
+
+Fill in the blanks below.
+
+```{r my-models}
+# Fit two models with lm() and `depression_score` as the outcome, then save them as my_model_1 and my_model_2
+my_model_1 <- 
+my_model_2 <- 
+```
+
+```{r my-rows}
+# Now turn each model into table rows.
+# Binary:    cat_rows(model, "var_name", "Nice label", ref_label = "Reference level")
+# Numeric/scale: cont_rows(model, "var_name", "Nice label", "Per 1-point increase")
+
+my_row_1 <- ______
+my_row_2 <- ______
+```
+
+Before you bind these rows into the full table, stack them and print the result. Check that the variable names, level labels, betas, and confidence limits look reasonable for both predictors.
+
+```{r check-my-rows}
+my_rows <- bind_rows(my_row_1, my_row_2)
+my_rows
+```
+
+If anything looks wrong, fix the lines before continuing.
+
+```{r combine-full}
+results_full <- bind_rows(results, my_rows)
+
+make_table(results_full)
+```
+
+**Q2a.** For each predictor you added, does its 95% CI include 0? What does this mean about the significance of the predictor?
+
+Your answer:
+
+**Q2b.** Do your two added rows match the paper's simple linear regression column?
+
+Your answer:
+
+# PART 3: One framework for t-tests, ANOVA, and numeric/scale predictors
+
+Last week you compared group means with a **t-test** (two groups) and **ANOVA** (three or more groups). This part shows that simple linear regression answers the same questions for categorical predictors, while also handling numeric/scale predictors that those tests cannot handle.
+
+## A binary predictor: regression and the t-test
+
+A two-sample t-test also compares the two group means. It asks whether the difference between them could plausibly be zero. Under equal variances, that test and the regression slope test are the same calculation.
+
+Run both below and compare the output.
+
+```{r ttest-vs-reg}
+t.test(depression_score ~ sex, data = survey, var.equal = TRUE)
+tidy(sex_model)
+```
+
+**Q3a.** Compare the p-value from `t.test()` with the p-value for `sexMale` in `tidy(sex_model)`. What do you notice? (The t statistics may differ in sign depending on which group is subtracted from which; the p-values should match.)
+
+Your answer:
+
+**Q3b.** The `sexMale` estimate in `tidy(sex_model)` is the difference in mean depression score between males and females. Run the code below to compute those two group means yourself, then subtract female from male. Does your hand calculation match the regression coefficient (up to rounding)?
+
+```{r check-means}
+survey %>%
+  group_by(sex) %>%
+  summarise(mean_dep = mean(depression_score))
+```
+
+Your answer:
+
+## A polytomous predictor: regression and ANOVA
+
+With more than two groups, there is no single slope. Instead, `lm()` creates one coefficient per non-reference level (Grade 10, Grade 11, Grade 12), each comparing that grade to Grade 9.
+
+A one-way ANOVA does not report those individual comparisons. It asks one **overall** question: is there any difference among the group means? That overall test can be accessed in the regression framework too. Scroll to the bottom of `summary(grade_model)` for the model's F statistic and p-value, which test whether the set of grade coefficients are all zero together.
+
+Run both below.
+
+```{r anova-vs-reg}
+summary(aov(depression_score ~ grade_level, data = survey))
+summary(grade_model)
+```
+
+**Q3c.** Compare the p-value from the ANOVA with the p-value at the bottom of `summary(grade_model)`. What do you notice?
+
+Your answer:
+
+**Q3d.** Do the ANOVA F statistic and the F statistic from `summary(grade_model)` match?
+
+Your answer:
+
+# Optional challenge: add a forest plot using LLM assistance
+
+The published table is clear, but some papers combine tables and graphics in one figure. For example, look at Fig 2 this paper: <https://gh.bmj.com/content/10/12/e018739#F2>
+
+![Example figure-table style with coefficient text and forest plots.](paper/figure2_forest_plot_example.jpg)
+
+The authors shared this script that shows how to build such a table: <https://github.com/kendavidn/yaounde_serocovpop_shared/blob/v1.0.0/scripts/infection_regn_2.R>
+
+We would like to replicate something like this for our own table. And we can use an LLM to help us with the code. We'd recommend using Claude or the paid version of ChatGPT for this. (Free ChatGPT may not be smart enough to handle the task.)
+
+To prompt the LLM, you will probably want to paste your `results_full` data frame into the chat, as well as the link to the script (most modern LLMs can access such links). An example prompt could look like this:
+
+> Here is my `results_full` table:
+>
+> {PASTE YOUR TABLE OUTPUT HERE}
+>
+> Please write R code to make a composite ggplot table with the coefficients, CIs, and a forest plot of these values. Add stars where the 95% CI excludes 0.
+>
+> Here is a link to a script that shows how to build such a table: <https://github.com/kendavidn/yaounde_serocovpop_shared/blob/v1.0.0/scripts/infection_regn_2.R>
+
+When you run the LLM-generated code, if you get any errors, you can paste them back into the LLM chat to get help.
+
+When done, be sure to check the values in the plot/table against the values in `results_full`.
